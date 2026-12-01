@@ -432,24 +432,45 @@ export function patchPluginSource(source) {
     result = replaceOnce(result, fnBody, patchedBody, "plugin.mjs synthesizeAntigravityCommand");
   }
 
-  // 通过 ACP systemPromptAppend 保留大文件先搜索定位的提示。
+  // 通过 ACP systemPromptAppend 保留大文件先搜索定位的提示（兼容 <= 0.31.0 的 #delegationPrompt 与 >= 0.32.0 的 openSession _meta）。
   const readFileGuideline =
     "When inspecting large files or truncated command outputs, NEVER call read_file repeatedly chunk-by-chunk; " +
     "first run a targeted search command (e.g., rg -n or node) to locate exact line numbers, then call read_file only on the needed line range.";
+  const readFileInstructionText = `[System Instruction: ${readFileGuideline}]`;
   if (!result.includes("codexhost-antigravity-read-file-instruction-v1")) {
     const delegationAnchor = `  #delegationPrompt() {
     const prompt = antigravityDelegationInstructions(this.#options.environment);
     return prompt ? { systemPromptAppend: prompt } : {};
   }`;
-    const delegationPatched = `  #delegationPrompt() {
+    if (result.includes(delegationAnchor)) {
+      const delegationPatched = `  #delegationPrompt() {
     // codexhost-antigravity-read-file-instruction-v1
     const prompt = [
       antigravityDelegationInstructions(this.#options.environment),
-      ${JSON.stringify(`[System Instruction: ${readFileGuideline}]`)}
+      ${JSON.stringify(readFileInstructionText)}
     ].filter(Boolean).join("\\n\\n");
     return prompt ? { systemPromptAppend: prompt } : {};
   }`;
-    result = replaceOnce(result, delegationAnchor, delegationPatched, "plugin.mjs #delegationPrompt");
+      result = replaceOnce(result, delegationAnchor, delegationPatched, "plugin.mjs #delegationPrompt");
+    } else {
+      const openSessionPattern =
+        /(async openSession\((input\d*)\) \{[\s\S]*?const params = \{(\r?\n)([ \t]*)cwd: \2\.cwd,\3\4mcpServers: \[\],\3\4\.\.\.\2\.additionalDirectories\?\.length \? \{ additionalDirectories: \2\.additionalDirectories \} : \{\})(\3[ \t]*\};)/u;
+      const matches = [...result.matchAll(new RegExp(openSessionPattern.source, "gu"))];
+      if (matches.length !== 1) {
+        throw new Error(
+          `Unable to patch plugin.mjs openSession _meta: expected one matching anchor (found ${matches.length})`,
+        );
+      }
+      const match = matches[0];
+      const eol = match[3];
+      const indent = match[4];
+      const replacement =
+        `${match[1]},${eol}` +
+        `${indent}// codexhost-antigravity-read-file-instruction-v1${eol}` +
+        `${indent}_meta: { antigravity: { systemPrompt: { append: ${JSON.stringify(readFileInstructionText)} } } }` +
+        `${match[5]}`;
+      result = replaceOnce(result, match[0], replacement, "plugin.mjs openSession _meta");
+    }
   }
 
   // 将 Antigravity 的 Skip permissions 展示调整为中性样式与“完全访问”文案（不改变底层权限行为）。

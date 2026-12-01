@@ -5,6 +5,6 @@
     "verify": "node resolve-codexhost.mjs --check"
   },
   "dependencies": {
-    "@codexhost/cli": "0.31.0"
+    "@codexhost/cli": "0.32.1"
   }
 }

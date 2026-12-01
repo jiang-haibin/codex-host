@@ -5,16 +5,16 @@
 - **独立的数据目录与历史迁移**。将 Codex 历史、项目侧栏和部分 Harness 原生历史迁移到本目录的 `host-state/`，启动器统一使用该目录。
 - **官方 Codex 与 Host 的历史同步**。支持增量导入、GPT 会话回写、并发写入检查和冲突报告，保留外部 Harness 的独立历史。可手动同步，也可安装每分钟运行的 Windows 计划任务。
 - **Antigravity 用量与模型补全**（`antigravity-usage.mjs`）。优先使用上游统计，从原生会话数据库和转录文件补全缺失的模型与缓存统计，补充模型切换及新模型标签识别（含 `Gemini 4 Neon`、`Gemini 4 Carbon`、`Orchestrator (Neon/Carbon/Argon)` 等）。
-- **工具调用与文件修改展示**（`antigravity-usage.mjs`）。沿用 ACP 原生差异，修补 `plugins/antigravity/plugin.mjs` 与 `host-runtime.mjs` 补充 PascalCase 参数、`manage_task`、`search_web`、读取文件与命令执行的展示，补充大文件先搜索后读取的 `read_file` 提示，并将 `dangerously-skip-permissions` 权限按钮样式与文案调整为中性样式和“完全访问”（完整保留 `0.26.0` 新会话默认跳过权限确认的 `defaultModeId`）。
+- **工具调用与文件修改展示**（`antigravity-usage.mjs`）。沿用 ACP 原生差异，修补 `plugins/antigravity/plugin.mjs` 与 `host-runtime.mjs` 补充 PascalCase 参数、`manage_task`、`search_web`、读取文件与命令执行的展示，补充大文件先搜索后读取的 `read_file` 提示（双模式兼容 `<= 0.31.0` 的 `#delegationPrompt()` 与 `>= 0.32.0` 的 `openSession()` `_meta.antigravity.systemPrompt.append`），并将 `dangerously-skip-permissions` 权限按钮样式与文案调整为中性样式和“完全访问”（完整保留 `0.26.0` 新会话默认跳过权限确认的 `defaultModeId`）。
 - **持久侧边对话侧栏隔离与桌面扩展状态落盘去重**（`sidechat-sidebar.mjs`）。在 `0.25.1+`（上游 #1052 已于 `host-runtime.mjs` 原生拦截带 `attachedToThreadId` 的 `thread/started` 广播）中自动识别上游内置修复并跳过 `host-runtime.mjs` 改写，保留对 `desktop-controller.mjs` 桥接层 `observeBridgeResult` 的 `thread/fork` 归属登记补丁（旧版 `0.24.0` / `0.22.0` 仍兼容修补两处）；同时对 `0.24.0` 起新增的 `RendererDesktopExtensions.#publish()` 补充按有效载荷（`controllerPid`、`targetId`、`extensions`、`surfaces`）去重，消除每 5 秒创建 `.tmp` 并覆写 `desktop-extensions-v1.json` 的高频磁盘写入循环，避免触发卡巴斯基等杀毒软件的 `PDM` 行为拦截；另提供 `node --disable-warning=ExperimentalWarning .\sidechat-sidebar.mjs --prune-catalog` 清理 `host-state/codex/sqlite/codex.db` 中此前残留的侧栏缓存行。
 - **本机插件白名单**（`enabled-plugins.mjs`）。写入并验证 `plugins/enabled.json`，启用 `antigravity`、`workbuddy` 与 `codex-usage`。
 - **渲染器性能优化**（`renderer-performance.mjs`）。修补 `renderer-extension.js`，跳过对隐藏的 Host 输入框提示控件读取几何尺寸，减少强制样式重算。
 - **无项目新聊天落点收进 Host 数据目录**（`projectless-workspace.mjs`）。修补 `host-runtime.mjs` 的 `allocateProjectlessWorkspace`，未选项目的新聊天默认工作区由 `%USERPROFILE%\Documents\Codex\<日期>\<标题>` 改为 `%CODEXHOST_DATA_DIR%\workspaces\<日期>\<标题>`（即 `host-state/host/workspaces/`），对话正文与产物都留在 Host 数据目录；环境变量缺失时保留上游默认路径，显式选择项目目录的行为不变。
-- **简约风桌面壳启动主题保留**（`classic-shell-theme.mjs`）。在保留 `0.31.0` 全部后端服务与新版主界面的前提下，按官方 SHA-256 校验将 `libexec/codexhost-shell.exe` 替换为 `0.25.1` 原版简约风桌面壳（优先复用本地 `0.25.1` 槽位并缓存至 `host-state/shell-theme/`，兜底从官方 npm 包提取；支持在 Windows 运行中通过同卷重命名无感替换；注：如需启用 `0.31.0` 原生桌面壳新增的原生系统通知、网页工作区文件/桌面截图下载、50%–200% 统一缩放或全新海湾水獭主题，可移除该补丁后重装或切回官方壳）。
+- **简约风桌面壳启动主题保留**（`classic-shell-theme.mjs`）。在保留 `0.32.1` 全部后端服务与新版主界面的前提下，按官方 SHA-256 校验将 `libexec/codexhost-shell.exe` 替换为 `0.25.1` 原版简约风桌面壳（优先复用本地 `0.25.1` 槽位并缓存至 `host-state/shell-theme/`，兜底从官方 npm 包提取；支持在 Windows 运行中通过同卷重命名无感替换；注：如需启用 `0.32.1` 原生桌面壳新增的原生系统通知、网页工作区文件/桌面截图下载、50%–200% 统一缩放或全新海湾水獭主题，可移除该补丁后重装或切回官方壳）。
 - **版本化安全更新、防误杀自愈与零锁冲突切换**（`resolve-codexhost.mjs`、`stage-codexhost.mjs`）。三个启动器统一按 `package.json` 锁定版本解析 CLI（优先标准 `node_modules/`，其次根目录 `.codexhost-staged/<version>/`，兼容旧 `node_modules/.codexhost-next/`），在启动前通过 `resolve-codexhost.mjs --prune-stale-owner` 清理已退出或被系统服务复用的陈旧 `local-host-runtime-owner-v1/owner` 租约记录，避免运行中 Windows 文件锁冲突、误启动旧版或 `os error 5` 启动阻断；同时自动将系统 `node.exe` 同步至本目录排除范围内的 `host-state/node/node.exe`（附 `node_modules/npm` 目录联接）并在启动器中置顶到 `PATH`，使运行 `desktop-controller.mjs` 的进程映像同样位于本目录排除路径内；若杀毒软件误隔离 `app/` 下的核心脚本（如 `desktop-controller.mjs`），启动解析会自动调用 `stage-codexhost.mjs` 从官方 tarball 原地恢复缺失脚本并重打补丁，无需替换运行中锁定的 `.exe`。
 - **Windows 启动与通知适配**（`Start-CodexHost*`、`Watch-CodexToast.ps1` / `Undo-CodexToastWatcher.ps1`）。提供普通启动、独立试用目录和静默启动入口，启动前统一检测并清理旧的 `ChatGPT.exe`、`codexhost.exe` 与原生桌面壳 `codexhost-shell.exe`，配置 WorkBuddy、Antigravity 路径与代理例外，并拦截系统通知点击额外拉起的官方窗口。
 
-本目录使用 npm 安装的 `@codexhost/cli@0.31.0`。本次由运行中的 `0.28.2`（仓库基线 `0.27.0`）升级至 `0.31.0`，带来全新插件中心与跨端会话树、长会话性能与多会话并发启动优化、Web 端原生删除会话及其子会话树、侧边栏活动视图与跨 Harness 自定义分组/拖拽排序、Web 端 Mermaid 图表渲染、独立版原生 Codex `/goal` 目标控制条与「帮我授权」、Antigravity 减少配额查询启动与历史保真改进、WorkBuddy 5.12 兼容与 Windows `taskkill` 卡死修复等；因上游 `v0.29.0` (#1362) 已全链路原生支持删除会话与子会话树，原自研补丁 `session-delete.mjs` 已正式退役移除（更早的 `sidechat-gpt.mjs` 与 `antigravity-replay.mjs` 亦已退役）。[0.31.0 发布说明](https://github.com/BytePioneer-AI/codex-host/releases/tag/v0.31.0)
+本目录使用 npm 安装的 `@codexhost/cli@0.32.1`。本次由 `0.31.0` 升级至 `0.32.1`，带来原生 Codex `/plan` 计划模式、按项目配置默认 Harness、Mermaid 图表全屏缩放与导出 PNG、右侧栏标签批量关闭、长对话按需挂载与本地 SQLite 用量缓存等端到端内存性能优化、移动端 PWA 弱网外壳缓存、插件中心自动启用与预览图本地代理缓存，以及跨 Agent 引用委派、Claude Code/CodeBuddy 与 Windows 本地视频预览修复；同步适配了 `0.32.x` 将委派说明迁至 `codexhost-delegation` Skill 后 `antigravity-usage.mjs` 的 `openSession()` `_meta` 注入点（早先退役的 `session-delete.mjs`、`sidechat-gpt.mjs`、`antigravity-replay.mjs` 保持移除）。[0.32.1 发布说明](https://github.com/BytePioneer-AI/codex-host/releases/tag/v0.32.1)
 
 ## 当前启用的运行时补丁
 
@@ -27,7 +27,7 @@
 | `enabled-plugins.mjs` | `plugins/enabled.json` | 锁定仅启用 `antigravity`、`workbuddy`、`codex-usage` |
 | `renderer-performance.mjs` | `renderer-extension.js` | 隐藏提示控件时跳过 `scrollWidth/clientWidth` 读取 |
 | `projectless-workspace.mjs` | `host-runtime.mjs` | 无项目新聊天默认工作区改到 `%CODEXHOST_DATA_DIR%\workspaces`，产物不再落入 `Documents\Codex` |
-| `classic-shell-theme.mjs` | `libexec/codexhost-shell.exe` | 按官方 SHA-256 校验保留 `0.25.1` 简约风启动选择页与加载页主题（不影响 `0.31.0` 主界面与后端） |
+| `classic-shell-theme.mjs` | `libexec/codexhost-shell.exe` | 按官方 SHA-256 校验保留 `0.25.1` 简约风启动选择页与加载页主题（不影响 `0.32.1` 主界面与后端） |
 
 ## 首次使用
 
@@ -93,9 +93,9 @@ npm run verify
 
 ### 回退到上一版本
 
-从 `0.28.2`（仓库基线 `0.27.0`）升级到 `0.31.0` 期间，原有的 `0.28.2` 运行目录保留在 `.codexhost-staged/0.28.2/`，脚本与配置快照（含已退役的 `session-delete.mjs`）备份于 `backups/v0.28.2-20261130/`（更早的 `0.27.0`、`0.26.1`、`0.26.0`、`0.25.1`、`0.24.0` 与 `0.22.0` 槽位与备份亦保留）。如需回退，只需退出 Host 并将 `package.json` 中的 `@codexhost/cli` 版本改回 `0.28.2`（或从该备份目录恢复原版脚本），重新启动即可切回 `0.28.2`。
+从 `0.31.0` 升级到 `0.32.1` 期间，原有的 `0.31.0` 运行目录保留在 `.codexhost-staged/0.31.0/`，脚本与配置快照备份于 `backups/v0.31.0-20261201/`（更早的 `0.28.2`、`0.27.0`、`0.26.1`、`0.26.0`、`0.25.1`、`0.24.0` 与 `0.22.0` 槽位与备份亦保留）。如需回退，只需退出 Host 并将 `package.json` 中的 `@codexhost/cli` 版本改回 `0.31.0`（或从该备份目录恢复原版脚本），重新启动即可切回 `0.31.0`。
 
-修改补丁脚本后，可通过 `npm run stage`（针对暂存槽位）或对对应 `--modules` 目录重新应用补丁，并运行 `npm run verify` 确认补丁完整生效。当前 6 个补丁已全面适配 `0.31.0`，并保持对 `0.28.2` 的向后兼容。
+修改补丁脚本后，可通过 `npm run stage`（针对暂存槽位）或对对应 `--modules` 目录重新应用补丁，并运行 `npm run verify` 确认补丁完整生效。当前 6 个补丁已全面适配 `0.32.1`，并保持对 `0.31.0` 的向后兼容。
 
 ## 文件作用
 
